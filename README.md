@@ -1,5 +1,5 @@
 # WanderWise Travel Website
-removed
+1st trigger
 A sample Maven web project (packaged as a `.war`) used to learn Jenkins CI/CD
 pipelines end-to-end: checkout → build → test → package → archive → deploy.
 
