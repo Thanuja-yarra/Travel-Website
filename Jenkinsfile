@@ -1,74 +1,79 @@
 pipeline {
-
     agent any
 
     tools {
-        jdk 'JDK17'
         maven 'Maven3'
+        jdk 'JDK17'
     }
 
     environment {
-        TOMCAT_SERVER = 'ubuntu@<172.31.18.92'
-        TOMCAT_WEBAPPS = '/opt/tomcat/webapps'
         APP_NAME = 'travel-website'
+    }
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
     stages {
 
-        stage('Checkout') {
-            steps {
-                echo 'Checking out source code...'
-                checkout scm
-            }
-        }
-
         stage('Build') {
             steps {
-                echo 'Building Travel Website...'
+                echo "Building ${APP_NAME}..."
                 sh 'mvn clean compile'
             }
         }
 
         stage('Test') {
             steps {
-                echo 'Running tests...'
+                echo 'Running unit tests...'
                 sh 'mvn test'
+            }
+            post {
+                always {
+                    junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true
+                }
             }
         }
 
         stage('Package') {
             steps {
-                echo 'Creating WAR file...'
+                echo 'Packaging WAR file...'
                 sh 'mvn package -DskipTests'
+            }
+        }
+
+        stage('Verify WAR') {
+            steps {
+                sh 'ls -lh target/'
+                sh 'jar -tf target/*.war | head -50'
+            }
+        }
+
+        stage('Archive Artifact') {
+            steps {
+                archiveArtifacts artifacts: 'target/*.war', fingerprint: true
             }
         }
 
         stage('Deploy') {
             steps {
-
-                sshagent(credentials: ['tomcat-ssh-key']) {
-
-                    sh '''
-                        scp -o StrictHostKeyChecking=no \
-                        target/${APP_NAME}.war \
-                        ${TOMCAT_SERVER}:/tmp/${APP_NAME}.war
-
-                        ssh -o StrictHostKeyChecking=no \
-                        ${TOMCAT_SERVER} \
-                        "sudo cp /tmp/${APP_NAME}.war ${TOMCAT_WEBAPPS}/"
-                    '''
-                }
+                echo 'Deploy stage will be configured after successful build.'
             }
         }
     }
 
     post {
         success {
-            echo 'Travel Website deployed successfully!'
+            echo "✅ ${APP_NAME} pipeline completed successfully!"
         }
 
         failure {
-            echo 'Travel Website deployment failed!'
+            echo "❌ ${APP_NAME} pipeline failed. Check the console log above."
+        }
+
+        always {
+            cleanWs()
         }
     }
 }
